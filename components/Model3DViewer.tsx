@@ -46,17 +46,26 @@ interface ModelProps {
 }
 
 function Model({ url, onError }: ModelProps) {
+  // Call useGLTF unconditionally to satisfy React Hooks rules
+  let scene;
   try {
-    const { scene } = useGLTF(url);
-    return (
-      <Center>
-        <primitive object={scene} scale={1} />
-      </Center>
-    );
-  } catch {
+    const gltf = useGLTF(url);
+    scene = gltf.scene;
+  } catch (error) {
     onError();
     return null;
   }
+
+  if (!scene) {
+    onError();
+    return null;
+  }
+
+  return (
+    <Center>
+      <primitive object={scene} scale={1} />
+    </Center>
+  );
 }
 
 export function Model3DViewer({ glbUrl, className = '' }: Model3DViewerProps) {
