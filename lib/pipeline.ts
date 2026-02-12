@@ -1,7 +1,6 @@
 import { createJob, updateJobStatus, saveJobResults, getJob } from './queue';
 import {
   runFloorplanSegmentation,
-  runControlNetVisualization,
   runVirtualStaging,
   buildVisualizationPrompt,
 } from './replicate';
