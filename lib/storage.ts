@@ -1,44 +1,15 @@
 import { put, del, list } from '@vercel/blob';
-import * as fs from 'fs/promises';
-import * as path from 'path';
 import logger from './logger';
 
-const USE_LOCAL_STORAGE = !process.env.BLOB_READ_WRITE_TOKEN;
+const USE_BLOB_STORAGE = !!process.env.BLOB_READ_WRITE_TOKEN;
 
-// Local storage for development
-async function uploadFileLocal(
-  file: string | ReadableStream | Blob | ArrayBuffer | Buffer,
-  filePath: string
-): Promise<string> {
-  const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-  await fs.mkdir(uploadsDir, { recursive: true });
-
-  const fileName = filePath.replace(/^uploads\//, '');
-  const localPath = path.join(uploadsDir, fileName);
-
-  // Ensure subdirectories exist
-  await fs.mkdir(path.dirname(localPath), { recursive: true });
-
-  // Convert to Buffer
-  let buffer: Buffer;
-  if (Buffer.isBuffer(file)) {
-    buffer = file;
-  } else if (file instanceof ArrayBuffer) {
-    buffer = Buffer.from(file);
-  } else if (file instanceof Blob) {
-    const arrayBuffer = await file.arrayBuffer();
-    buffer = Buffer.from(arrayBuffer);
-  } else {
-    throw new Error('Unsupported file type for local storage');
+// Blob Storage is required in production
+function checkBlobStorage() {
+  if (!USE_BLOB_STORAGE) {
+    throw new Error(
+      'BLOB_READ_WRITE_TOKEN is not configured. Please link Vercel Blob Storage to this project. Visit: https://vercel.com/dashboard → Storage → Create Blob Store'
+    );
   }
-
-  await fs.writeFile(localPath, buffer);
-
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
-  const url = `${baseUrl}/uploads/${fileName}`;
-
-  logger.info({ url, path: filePath }, 'File uploaded to local storage');
-  return url;
 }
 
 export async function uploadFile(
@@ -46,9 +17,7 @@ export async function uploadFile(
   filePath: string
 ): Promise<string> {
   try {
-    if (USE_LOCAL_STORAGE) {
-      return await uploadFileLocal(file, filePath);
-    }
+    checkBlobStorage();
 
     // Convert Buffer to Blob for Vercel Blob compatibility
     let fileData: string | ReadableStream | Blob | ArrayBuffer;
@@ -73,15 +42,7 @@ export async function uploadFile(
 
 export async function deleteFile(url: string): Promise<void> {
   try {
-    if (USE_LOCAL_STORAGE) {
-      // Extract file path from URL
-      const urlObj = new URL(url);
-      const filePath = path.join(process.cwd(), 'public', urlObj.pathname);
-      await fs.unlink(filePath);
-      logger.info({ url }, 'File deleted from local storage');
-      return;
-    }
-
+    checkBlobStorage();
     await del(url);
     logger.info({ url }, 'File deleted from Blob storage');
   } catch (error) {
@@ -92,19 +53,7 @@ export async function deleteFile(url: string): Promise<void> {
 
 export async function listFiles(prefix: string): Promise<string[]> {
   try {
-    if (USE_LOCAL_STORAGE) {
-      const uploadsDir = path.join(process.cwd(), 'public', 'uploads', prefix);
-      try {
-        const files = await fs.readdir(uploadsDir, { recursive: true });
-        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
-        return files
-          .filter((f: any) => typeof f === 'string')
-          .map((f: string) => `${baseUrl}/uploads/${prefix}/${f}`);
-      } catch {
-        return [];
-      }
-    }
-
+    checkBlobStorage();
     const { blobs } = await list({ prefix });
     return blobs.map((blob) => blob.url);
   } catch (error) {

@@ -1,0 +1,13 @@
+# Test scripts
+scripts/
+
+# Documentation
+*.md
+!README.md
+
+# IDE
+.idea/
+.vscode/
+
+# Local dev
+public/uploads/

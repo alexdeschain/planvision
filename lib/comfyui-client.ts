@@ -11,7 +11,6 @@ interface ComfyUIConfig {
 class ComfyUIClient {
   private api: AxiosInstance;
   private config: ComfyUIConfig;
-  private websocket: WebSocket | null = null;
 
   constructor(config: ComfyUIConfig) {
     this.config = config;

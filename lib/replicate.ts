@@ -99,6 +99,72 @@ function parseSegmentationOutput(output: any) {
 }
 
 /**
+ * Virtual Staging: Transform floorplan/room image into furnished space
+ * Model: proplabs/virtual-staging
+ */
+export async function runVirtualStaging(params: {
+  imageUrl: string;
+  style: string;
+  viewType?: 'top' | 'isometric' | 'perspective';
+}) {
+  try {
+    const { imageUrl, style, viewType = 'perspective' } = params;
+
+    logger.info({ imageUrl, style, viewType }, 'Starting virtual staging');
+
+    // Map our styles to furniture styles recognized by the model
+    const furnitureStyleMap: Record<string, string> = {
+      modern: 'Modern Organic',
+      scandinavian: 'Scandinavian',
+      minimalist: 'Minimalist Contemporary',
+    };
+
+    // Get room type based on view (fallback to Living Room)
+    const roomMap: Record<string, string> = {
+      top: 'Living Room',
+      isometric: 'Living Room',
+      perspective: 'Living Room',
+    };
+
+    const furnitureStyle = furnitureStyleMap[style] || 'Modern Organic';
+    const room = roomMap[viewType] || 'Living Room';
+
+    // Define furniture items based on style
+    const furnitureItemsMap: Record<string, string> = {
+      modern:
+        'sofa, armchair, coffee table, TV stand, rug, side table, floor lamp, artwork, decorative objects',
+      scandinavian:
+        'sofa, armchair, coffee table, wooden side table, rug, table lamp, plants, wall art, cushions',
+      minimalist:
+        'sofa, coffee table, floor lamp, minimal side table, simple rug, single artwork',
+    };
+
+    const furnitureItems = furnitureItemsMap[style] || furnitureItemsMap.modern;
+
+    const output = await replicate.run(
+      'proplabs/virtual-staging:635d607efc6e3a6016ef6d655327cd35f3d792e84b8f110688b04498c6e94cfb',
+      {
+        input: {
+          image: imageUrl,
+          room,
+          furniture_items: furnitureItems,
+          furniture_style: furnitureStyle,
+        },
+      }
+    );
+
+    logger.info({ output }, 'Virtual staging completed');
+
+    // Output is image URL or array of URLs
+    const resultUrl = Array.isArray(output) ? output[0] : output;
+    return resultUrl as string;
+  } catch (error) {
+    logger.error({ error, params }, 'Virtual staging failed');
+    throw new Error(`Virtual staging failed: ${error}`);
+  }
+}
+
+/**
  * Generate visualization prompts for different styles and views
  */
 export function buildVisualizationPrompt(

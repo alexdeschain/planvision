@@ -2,6 +2,7 @@ import { createJob, updateJobStatus, saveJobResults, getJob } from './queue';
 import {
   runFloorplanSegmentation,
   runControlNetVisualization,
+  runVirtualStaging,
   buildVisualizationPrompt,
 } from './replicate';
 import { generateWithComfyUI } from './comfyui-client';
@@ -174,11 +175,11 @@ async function generateVisualizations(
             height: 1024,
           });
         } else {
-          // Use Replicate ControlNet for accurate structure preservation
-          const prompt = buildVisualizationPrompt(style, viewType);
-          imageUrl = await runControlNetVisualization({
-            controlImageUrl: segmentation.contours || originalPlanUrl,
-            prompt,
+          // Use Replicate Virtual Staging for photorealistic furnished rooms
+          imageUrl = await runVirtualStaging({
+            imageUrl: segmentation.contours || originalPlanUrl,
+            style,
+            viewType,
           });
         }
 
