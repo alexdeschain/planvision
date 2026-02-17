@@ -15,7 +15,7 @@ export async function createJob(uploadId: string): Promise<string> {
   const jobId = uploadId;
 
   // Idempotent: return existing job if already created
-  const existing = await redis.get<string>(`${JOB_PREFIX}${jobId}`);
+  const existing = await redis.get<Job>(`${JOB_PREFIX}${jobId}`);
   if (existing) {
     logger.info({ jobId }, 'Job already exists, skipping creation');
     return jobId;
@@ -33,22 +33,21 @@ export async function createJob(uploadId: string): Promise<string> {
     results: null,
   };
 
-  await redis.set(`${JOB_PREFIX}${jobId}`, JSON.stringify(job), {
-    ex: JOB_TTL,
-  });
+  // Upstash Redis handles JSON serialization automatically
+  await redis.set(`${JOB_PREFIX}${jobId}`, job, { ex: JOB_TTL });
 
   logger.info({ jobId, uploadId }, 'Job created');
   return jobId;
 }
 
 export async function getJob(jobId: string): Promise<Job | null> {
-  const data = await redis.get<string>(`${JOB_PREFIX}${jobId}`);
-  if (!data) {
+  // Upstash Redis automatically deserializes JSON
+  const job = await redis.get<Job>(`${JOB_PREFIX}${jobId}`);
+  if (!job) {
     logger.warn({ jobId }, 'Job not found');
     return null;
   }
-
-  return JSON.parse(data) as Job;
+  return job;
 }
 
 export async function updateJobStatus(
@@ -71,9 +70,7 @@ export async function updateJobStatus(
     job.error = error;
   }
 
-  await redis.set(`${JOB_PREFIX}${jobId}`, JSON.stringify(job), {
-    ex: JOB_TTL,
-  });
+  await redis.set(`${JOB_PREFIX}${jobId}`, job, { ex: JOB_TTL });
 
   logger.info({ jobId, status, progress, currentStep }, 'Job status updated');
 }
@@ -92,9 +89,7 @@ export async function saveJobResults(
   job.progress = 100;
   job.updatedAt = new Date().toISOString();
 
-  await redis.set(`${JOB_PREFIX}${jobId}`, JSON.stringify(job), {
-    ex: JOB_TTL,
-  });
+  await redis.set(`${JOB_PREFIX}${jobId}`, job, { ex: JOB_TTL });
 
   logger.info({ jobId }, 'Job results saved');
 }
