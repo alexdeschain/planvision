@@ -13,6 +13,14 @@ const JOB_TTL = 60 * 60 * 24 * 7; // 7 days
 export async function createJob(uploadId: string): Promise<string> {
   // Use uploadId as jobId so client can poll /api/status/[uploadId] directly
   const jobId = uploadId;
+
+  // Idempotent: return existing job if already created
+  const existing = await redis.get<string>(`${JOB_PREFIX}${jobId}`);
+  if (existing) {
+    logger.info({ jobId }, 'Job already exists, skipping creation');
+    return jobId;
+  }
+
   const job: Job = {
     id: jobId,
     uploadId,

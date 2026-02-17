@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { processFloorplan } from '@/lib/pipeline';
+import { createJob } from '@/lib/queue';
 import logger from '@/lib/logger';
 
 export async function POST(request: NextRequest) {
@@ -22,9 +23,10 @@ export async function POST(request: NextRequest) {
 
     logger.info({ uploadId, fileUrl, styles, generate3D, useComfyUI }, 'Processing request received');
 
+    // Create job SYNCHRONOUSLY before returning 202 so client can poll status immediately
+    await createJob(uploadId);
+
     // Start processing asynchronously (fire and forget)
-    // processFloorplan creates job internally and updates status in Redis
-    // The function will continue running even after we return response
     processFloorplan(uploadId, fileUrl, {
       styles,
       generate3D,
