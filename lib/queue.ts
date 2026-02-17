@@ -1,5 +1,4 @@
 import { Redis } from '@upstash/redis';
-import { nanoid } from 'nanoid';
 import logger from './logger';
 import type { Job, JobStatus, JobResults } from '@/types/job';
 
@@ -12,7 +11,8 @@ const JOB_PREFIX = 'job:';
 const JOB_TTL = 60 * 60 * 24 * 7; // 7 days
 
 export async function createJob(uploadId: string): Promise<string> {
-  const jobId = nanoid();
+  // Use uploadId as jobId so client can poll /api/status/[uploadId] directly
+  const jobId = uploadId;
   const job: Job = {
     id: jobId,
     uploadId,
