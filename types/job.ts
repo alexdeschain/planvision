@@ -1,5 +1,11 @@
 export type JobStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
+export interface PredictionMeta {
+  predictionId: string;
+  style: string;
+  viewType: string;
+}
+
 export interface Job {
   id: string;
   uploadId: string;
@@ -10,6 +16,10 @@ export interface Job {
   updatedAt: string;
   error: string | null;
   results: JobResults | null;
+  // Async prediction tracking
+  predictions?: PredictionMeta[];
+  pendingPredictions?: number;
+  completedPredictions?: number;
 }
 
 export interface JobResults {

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { processFloorplan } from '@/lib/pipeline';
-import { createJob } from '@/lib/queue';
+import { createJob, initPredictions, updateJobStatus } from '@/lib/queue';
+import { createVirtualStagingPrediction } from '@/lib/replicate';
 import logger from '@/lib/logger';
+
+const VIEWS = ['top', 'isometric', 'perspective'] as const;
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,8 +12,6 @@ export async function POST(request: NextRequest) {
       uploadId,
       fileUrl,
       styles = ['modern', 'scandinavian', 'minimalist'],
-      generate3D = true,
-      useComfyUI = false,
     } = body;
 
     if (!uploadId || !fileUrl) {
@@ -21,29 +21,54 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    logger.info({ uploadId, fileUrl, styles, generate3D, useComfyUI }, 'Processing request received');
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || `https://${request.headers.get('host')}`;
+    logger.info({ uploadId, fileUrl, styles, baseUrl }, 'Processing request received');
 
-    // Create job SYNCHRONOUSLY before returning 202 so client can poll status immediately
+    // Create job synchronously so client can poll immediately
     await createJob(uploadId);
+    await updateJobStatus(uploadId, 'processing', 5, 'Starting predictions');
 
-    // Start processing asynchronously (fire and forget)
-    processFloorplan(uploadId, fileUrl, {
-      styles,
-      generate3D,
-      useComfyUI,
-    }).catch((error) => {
-      logger.error({ error, uploadId }, 'Async processing failed');
-    });
+    // Build list of all style × view combinations to generate
+    const combinations = (styles as string[]).flatMap((style) =>
+      VIEWS.map((viewType) => ({ style, viewType }))
+    );
 
-    // Return immediately with 202 Accepted
-    // Client should poll /api/status/[uploadId] to check progress
-    // Note: Currently returning uploadId as identifier, but processFloorplan
-    // creates internal jobId. For MVP, client can poll with uploadId.
+    // Launch all predictions in parallel (non-blocking — Replicate calls webhook when done)
+    const predictionMetas: Array<{ predictionId: string; style: string; viewType: string }> = [];
+
+    await Promise.allSettled(
+      combinations.map(async ({ style, viewType }) => {
+        try {
+          const webhookUrl = `${baseUrl}/api/webhook/replicate?jobId=${uploadId}&style=${style}&view=${viewType}`;
+          const predictionId = await createVirtualStagingPrediction({
+            imageUrl: fileUrl,
+            style,
+            webhookUrl,
+          });
+          predictionMetas.push({ predictionId, style, viewType });
+          logger.info({ predictionId, style, viewType }, 'Prediction launched');
+        } catch (err) {
+          logger.error({ err, style, viewType }, 'Failed to create prediction');
+        }
+      })
+    );
+
+    if (predictionMetas.length === 0) {
+      await updateJobStatus(uploadId, 'failed', 0, 'Failed to start any predictions', 'All predictions failed to launch');
+      return NextResponse.json({ error: 'Failed to start predictions' }, { status: 500 });
+    }
+
+    // Store prediction metadata in Redis — webhook will update as each completes
+    await initPredictions(uploadId, predictionMetas);
+
+    logger.info({ uploadId, predictions: predictionMetas.length }, 'All predictions launched');
+
     return NextResponse.json(
       {
         message: 'Processing started',
         uploadId,
-        estimatedTime: 120, // 2 minutes estimate
+        predictions: predictionMetas.length,
+        estimatedTime: 120,
       },
       { status: 202 }
     );

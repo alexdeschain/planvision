@@ -99,6 +99,57 @@ function parseSegmentationOutput(output: any) {
 }
 
 /**
+ * Map our style names to virtual-staging model parameters
+ */
+export function getVirtualStagingInput(style: string) {
+  const styleMap: Record<string, { furniture_style: string; furniture_items: string }> = {
+    modern: {
+      furniture_style: 'Modern Organic',
+      furniture_items: 'sofa, armchair, coffee table, TV stand, rug, side table, floor lamp, artwork, decorative objects',
+    },
+    scandinavian: {
+      furniture_style: 'Scandinavian',
+      furniture_items: 'sofa, armchair, coffee table, wooden side table, rug, table lamp, plants, wall art, cushions',
+    },
+    minimalist: {
+      furniture_style: 'Minimalist Contemporary',
+      furniture_items: 'sofa, coffee table, floor lamp, minimal side table, simple rug, single artwork',
+    },
+  };
+  return styleMap[style] || styleMap.modern;
+}
+
+/**
+ * Create an async Replicate prediction for virtual staging.
+ * Returns prediction ID immediately — Replicate calls webhook when done.
+ */
+export async function createVirtualStagingPrediction(params: {
+  imageUrl: string;
+  style: string;
+  webhookUrl: string;
+}): Promise<string> {
+  const { imageUrl, style, webhookUrl } = params;
+  const { furniture_style, furniture_items } = getVirtualStagingInput(style);
+
+  logger.info({ imageUrl, style }, 'Creating async virtual staging prediction');
+
+  const prediction = await replicate.predictions.create({
+    version: '635d607efc6e3a6016ef6d655327cd35f3d792e84b8f110688b04498c6e94cfb',
+    input: {
+      image: imageUrl,
+      room: 'Living Room',
+      furniture_items,
+      furniture_style,
+    },
+    webhook: webhookUrl,
+    webhook_events_filter: ['completed'],
+  });
+
+  logger.info({ predictionId: prediction.id, style }, 'Prediction created async');
+  return prediction.id;
+}
+
+/**
  * Virtual Staging: Transform floorplan/room image into furnished space
  * Model: proplabs/virtual-staging
  */

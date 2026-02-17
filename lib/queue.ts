@@ -98,3 +98,72 @@ export async function deleteJob(jobId: string): Promise<void> {
   await redis.del(`${JOB_PREFIX}${jobId}`);
   logger.info({ jobId }, 'Job deleted');
 }
+
+/**
+ * Track async predictions for a job.
+ * Stores total expected count and completed results.
+ */
+export async function initPredictions(
+  jobId: string,
+  predictions: Array<{ predictionId: string; style: string; viewType: string }>
+): Promise<void> {
+  const job = await getJob(jobId);
+  if (!job) throw new Error(`Job ${jobId} not found`);
+
+  job.pendingPredictions = predictions.length;
+  job.completedPredictions = 0;
+  job.predictions = predictions;
+  job.updatedAt = new Date().toISOString();
+  job.status = 'processing';
+  job.currentStep = 'Generating visualizations';
+  job.progress = 10;
+
+  await redis.set(`${JOB_PREFIX}${jobId}`, job, { ex: JOB_TTL });
+  logger.info({ jobId, count: predictions.length }, 'Predictions initialized');
+}
+
+/**
+ * Record a completed prediction result.
+ * If all predictions complete, marks job as completed.
+ */
+export async function completePrediction(
+  jobId: string,
+  predictionId: string,
+  imageUrl: string
+): Promise<void> {
+  const job = await getJob(jobId);
+  if (!job) throw new Error(`Job ${jobId} not found`);
+
+  // Find matching prediction metadata
+  const pred = (job.predictions || []).find((p: any) => p.predictionId === predictionId);
+
+  // Initialize results array if needed
+  if (!job.results) {
+    job.results = { segmentation: { maskUrl: '', contoursUrl: '', roomData: [] }, visualizations: [], model3D: null };
+  }
+
+  if (pred) {
+    job.results.visualizations.push({
+      style: pred.style,
+      viewType: pred.viewType,
+      imageUrl,
+      thumbnailUrl: imageUrl,
+    });
+  }
+
+  job.completedPredictions = (job.completedPredictions || 0) + 1;
+  const total = job.pendingPredictions || 1;
+  job.progress = 10 + Math.round((job.completedPredictions / total) * 85);
+  job.updatedAt = new Date().toISOString();
+
+  if (job.completedPredictions >= total) {
+    job.status = 'completed';
+    job.progress = 100;
+    job.currentStep = 'Processing completed';
+  } else {
+    job.currentStep = `Generating visualizations (${job.completedPredictions}/${total})`;
+  }
+
+  await redis.set(`${JOB_PREFIX}${jobId}`, job, { ex: JOB_TTL });
+  logger.info({ jobId, predictionId, completed: job.completedPredictions, total }, 'Prediction completed');
+}
