@@ -10,7 +10,7 @@ const redis = new Redis({
 const JOB_PREFIX = 'job:';
 const JOB_TTL = 60 * 60 * 24 * 7; // 7 days
 
-export async function createJob(uploadId: string): Promise<string> {
+export async function createJob(uploadId: string, fileUrl?: string): Promise<string> {
   // Use uploadId as jobId so client can poll /api/status/[uploadId] directly
   const jobId = uploadId;
 
@@ -24,6 +24,7 @@ export async function createJob(uploadId: string): Promise<string> {
   const job: Job = {
     id: jobId,
     uploadId,
+    fileUrl,
     status: 'pending',
     progress: 0,
     currentStep: 'initialized',

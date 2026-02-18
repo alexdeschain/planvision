@@ -9,6 +9,7 @@ export interface PredictionMeta {
 export interface Job {
   id: string;
   uploadId: string;
+  fileUrl?: string;
   status: JobStatus;
   progress: number;
   currentStep: string;

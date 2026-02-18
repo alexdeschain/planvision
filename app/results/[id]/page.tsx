@@ -1,23 +1,23 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { Tab } from '@headlessui/react';
-import { ArrowLeft, Download, Grid3X3, Layers, Box, AlertCircle, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Download, Grid3X3, Layers, Box, AlertCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { ResultsResponse, Room, Visualization } from '@/types/api';
 
 // Dynamic import for 3D viewer to avoid SSR issues
-const Model3DViewer = dynamic(
-  () => import('@/components/Model3DViewer').then((mod) => mod.Model3DViewer),
+const FloorPlan3DViewer = dynamic(
+  () => import('@/components/FloorPlan3DViewer').then((mod) => mod.FloorPlan3DViewer),
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-[500px] bg-slate-100 rounded-xl flex items-center justify-center">
+      <div className="w-full h-[520px] bg-slate-100 rounded-xl flex items-center justify-center">
         <Spinner size="lg" />
       </div>
     ),
@@ -144,36 +144,22 @@ export default function ResultsPage() {
 
           {/* 3D Model Tab */}
           <Tab.Panel className="animate-in fade-in duration-300">
-            {results.results.model3D ? (
+            {results.fileUrl ? (
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-semibold text-slate-800">
-                      Interactive 3D Model
-                    </h2>
-                    {results.results.model3D.viewerUrl && (
-                      <a
-                        href={results.results.model3D.viewerUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-2 text-sm text-violet-600 hover:text-violet-700"
-                      >
-                        Open in Full Viewer
-                        <ExternalLink className="w-4 h-4" />
-                      </a>
-                    )}
+                    <div>
+                      <h2 className="text-lg font-semibold text-slate-800">
+                        Interactive 3D Floor Plan
+                      </h2>
+                      <p className="text-sm text-slate-500 mt-0.5">
+                        Generated from your floor plan using AI wall detection
+                      </p>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="p-4">
-                  <Suspense
-                    fallback={
-                      <div className="w-full h-[500px] bg-slate-100 rounded-xl flex items-center justify-center">
-                        <Spinner size="lg" />
-                      </div>
-                    }
-                  >
-                    <Model3DViewer glbUrl={results.results.model3D.glbUrl} />
-                  </Suspense>
+                  <FloorPlan3DViewer imageUrl={results.fileUrl} />
                 </CardContent>
               </Card>
             ) : (
@@ -184,7 +170,7 @@ export default function ResultsPage() {
                     3D Model Not Available
                   </h2>
                   <p className="text-slate-500">
-                    3D model generation was not enabled for this project.
+                    Re-process your floor plan to generate the 3D view.
                   </p>
                 </CardContent>
               </Card>

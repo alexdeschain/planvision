@@ -11,13 +11,14 @@ export async function GET(
 
     logger.info({ jobId }, 'Results fetch requested');
 
-    const results = await getProcessingResults(jobId);
+    const { results, fileUrl } = await getProcessingResults(jobId);
 
     return NextResponse.json(
       {
         jobId,
         status: 'completed',
         results,
+        fileUrl,
       },
       { status: 200 }
     );

@@ -33,6 +33,7 @@ export interface StatusResponse {
 export interface ResultsResponse {
   jobId: string;
   status: string;
+  fileUrl?: string;
   results: {
     segmentation: {
       maskUrl: string;

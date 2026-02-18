@@ -25,7 +25,8 @@ export async function POST(request: NextRequest) {
     logger.info({ uploadId, fileUrl, styles, baseUrl }, 'Processing request received');
 
     // Create job synchronously so client can poll immediately
-    await createJob(uploadId);
+    // Store fileUrl in job for client-side 3D floor plan viewer
+    await createJob(uploadId, fileUrl);
     await updateJobStatus(uploadId, 'processing', 5, 'Starting predictions');
 
     // Launch 1 prediction per style — virtual-staging doesn't differentiate views

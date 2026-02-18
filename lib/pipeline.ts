@@ -296,6 +296,7 @@ export async function getProcessingStatus(jobId: string) {
     currentStep: job.currentStep,
     error: job.error,
     results: job.results,
+    fileUrl: job.fileUrl,
   };
 }
 
@@ -312,5 +313,5 @@ export async function getProcessingResults(jobId: string) {
     throw new Error(`Job ${jobId} is not completed yet (status: ${job.status})`);
   }
 
-  return job.results;
+  return { results: job.results, fileUrl: job.fileUrl };
 }
