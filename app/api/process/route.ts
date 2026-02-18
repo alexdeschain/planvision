@@ -3,7 +3,7 @@ import { createJob, initPredictions, updateJobStatus } from '@/lib/queue';
 import { createVirtualStagingPrediction } from '@/lib/replicate';
 import logger from '@/lib/logger';
 
-const VIEWS = ['top', 'isometric', 'perspective'] as const;
+const VIEWS = ['top', 'isometric', 'perspective'];
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,27 +28,23 @@ export async function POST(request: NextRequest) {
     await createJob(uploadId);
     await updateJobStatus(uploadId, 'processing', 5, 'Starting predictions');
 
-    // Build list of all style × view combinations to generate
-    const combinations = (styles as string[]).flatMap((style) =>
-      VIEWS.map((viewType) => ({ style, viewType }))
-    );
-
-    // Launch all predictions in parallel (non-blocking — Replicate calls webhook when done)
-    const predictionMetas: Array<{ predictionId: string; style: string; viewType: string }> = [];
+    // Launch 1 prediction per style — virtual-staging doesn't differentiate views
+    // The same image is used for all viewTypes of a given style
+    const predictionMetas: Array<{ predictionId: string; style: string; viewTypes: string[] }> = [];
 
     await Promise.allSettled(
-      combinations.map(async ({ style, viewType }) => {
+      (styles as string[]).map(async (style) => {
         try {
-          const webhookUrl = `${baseUrl}/api/webhook/replicate?jobId=${uploadId}&style=${style}&view=${viewType}`;
+          const webhookUrl = `${baseUrl}/api/webhook/replicate?jobId=${uploadId}&style=${style}`;
           const predictionId = await createVirtualStagingPrediction({
             imageUrl: fileUrl,
             style,
             webhookUrl,
           });
-          predictionMetas.push({ predictionId, style, viewType });
-          logger.info({ predictionId, style, viewType }, 'Prediction launched');
+          predictionMetas.push({ predictionId, style, viewTypes: VIEWS });
+          logger.info({ predictionId, style }, 'Prediction launched');
         } catch (err) {
-          logger.error({ err, style, viewType }, 'Failed to create prediction');
+          logger.error({ err, style }, 'Failed to create prediction');
         }
       })
     );

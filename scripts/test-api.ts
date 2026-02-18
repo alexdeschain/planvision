@@ -184,7 +184,7 @@ async function main() {
     const uploadData = await uploadFile(filePath);
 
     // Step 2: Start processing
-    const processData = await startProcessing(
+    await startProcessing(
       uploadData.uploadId,
       uploadData.fileUrl
     );

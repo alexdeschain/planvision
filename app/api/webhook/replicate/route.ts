@@ -7,17 +7,16 @@ export async function POST(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const jobId = searchParams.get('jobId');
     const style = searchParams.get('style');
-    const view = searchParams.get('view');
 
-    if (!jobId || !style || !view) {
-      return NextResponse.json({ error: 'Missing jobId, style, or view params' }, { status: 400 });
+    if (!jobId || !style) {
+      return NextResponse.json({ error: 'Missing jobId or style params' }, { status: 400 });
     }
 
     const body = await request.json();
-    logger.info({ jobId, style, view, status: body.status }, 'Replicate webhook received');
+    logger.info({ jobId, style, status: body.status }, 'Replicate webhook received');
 
     if (body.status === 'failed' || body.error) {
-      logger.error({ jobId, style, view, error: body.error }, 'Prediction failed');
+      logger.error({ jobId, style, error: body.error }, 'Prediction failed');
       // Still call completePrediction with empty URL to advance counter
       // so job can eventually complete even if some predictions fail
       await completePrediction(jobId, body.id, '');
@@ -42,12 +41,12 @@ export async function POST(request: NextRequest) {
     }
 
     if (!imageUrl) {
-      logger.warn({ jobId, style, view, output: body.output }, 'No image URL in prediction output');
+      logger.warn({ jobId, style, output: body.output }, 'No image URL in prediction output');
       await completePrediction(jobId, body.id, '');
       return NextResponse.json({ ok: true });
     }
 
-    logger.info({ jobId, style, view, imageUrl }, 'Prediction succeeded, saving result');
+    logger.info({ jobId, style, imageUrl }, 'Prediction succeeded, saving result');
     await completePrediction(jobId, body.id, imageUrl);
 
     return NextResponse.json({ ok: true });
