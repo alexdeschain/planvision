@@ -274,28 +274,30 @@ function VisualizationsGallery({ visualizations }: { visualizations: Visualizati
     <>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {valid.map((viz, i) => (
-          <Card key={i} className="overflow-hidden group cursor-pointer hover:shadow-lg transition-shadow" onClick={() => setSelectedImage(viz)}>
-            <div className="relative aspect-[4/3] bg-slate-100">
-              <Image
-                src={viz.imageUrl}
-                alt={`${viz.style} style visualization`}
-                fill
-                className="object-cover group-hover:scale-105 transition-transform duration-300"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-              <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
-                <div>
-                  <span className="text-white font-semibold text-sm capitalize">
-                    {STYLE_LABELS[viz.style] ?? viz.style}
-                  </span>
-                  <p className="text-white/70 text-xs">AI Virtual Staging</p>
-                </div>
-                <div className="bg-white/20 backdrop-blur-sm rounded-lg p-1.5">
-                  <ExternalLink className="w-3.5 h-3.5 text-white" />
-                </div>
+          <button
+            key={i}
+            onClick={() => setSelectedImage(viz)}
+            className="group relative aspect-[4/3] bg-slate-100 rounded-xl overflow-hidden hover:shadow-lg transition-shadow text-left"
+          >
+            <Image
+              src={viz.imageUrl}
+              alt={`${viz.style} style visualization`}
+              fill
+              className="object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+            <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+              <div>
+                <span className="text-white font-semibold text-sm capitalize">
+                  {STYLE_LABELS[viz.style] ?? viz.style}
+                </span>
+                <p className="text-white/70 text-xs">AI Virtual Staging</p>
+              </div>
+              <div className="bg-white/20 backdrop-blur-sm rounded-lg p-1.5">
+                <ExternalLink className="w-3.5 h-3.5 text-white" />
               </div>
             </div>
-          </Card>
+          </button>
         ))}
       </div>
 
