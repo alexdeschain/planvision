@@ -29,26 +29,28 @@ export async function POST(request: NextRequest) {
     await createJob(uploadId, fileUrl);
     await updateJobStatus(uploadId, 'processing', 5, 'Starting predictions');
 
-    // Launch 1 prediction per style — virtual-staging doesn't differentiate views
-    // The same image is used for all viewTypes of a given style
+    // Launch 1 prediction per style sequentially to avoid Replicate rate limits.
+    // proplabs/virtual-staging rejects concurrent requests from the same account.
     const predictionMetas: Array<{ predictionId: string; style: string; viewTypes: string[] }> = [];
 
-    await Promise.allSettled(
-      (styles as string[]).map(async (style) => {
-        try {
-          const webhookUrl = `${baseUrl}/api/webhook/replicate?jobId=${uploadId}&style=${style}`;
-          const predictionId = await createVirtualStagingPrediction({
-            imageUrl: fileUrl,
-            style,
-            webhookUrl,
-          });
-          predictionMetas.push({ predictionId, style, viewTypes: VIEWS });
-          logger.info({ predictionId, style }, 'Prediction launched');
-        } catch (err) {
-          logger.error({ err, style }, 'Failed to create prediction');
+    for (const style of styles as string[]) {
+      try {
+        const webhookUrl = `${baseUrl}/api/webhook/replicate?jobId=${uploadId}&style=${style}`;
+        const predictionId = await createVirtualStagingPrediction({
+          imageUrl: fileUrl,
+          style,
+          webhookUrl,
+        });
+        predictionMetas.push({ predictionId, style, viewTypes: VIEWS });
+        logger.info({ predictionId, style }, 'Prediction launched');
+        // Small delay between requests to avoid rate limiting
+        if ((styles as string[]).indexOf(style) < (styles as string[]).length - 1) {
+          await new Promise((r) => setTimeout(r, 500));
         }
-      })
-    );
+      } catch (err: any) {
+        logger.error({ err: String(err), style }, 'Failed to create prediction');
+      }
+    }
 
     if (predictionMetas.length === 0) {
       await updateJobStatus(uploadId, 'failed', 0, 'Failed to start any predictions', 'All predictions failed to launch');
