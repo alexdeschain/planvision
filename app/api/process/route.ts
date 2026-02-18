@@ -3,8 +3,6 @@ import { createJob, initPredictions, updateJobStatus } from '@/lib/queue';
 import { createVirtualStagingPrediction } from '@/lib/replicate';
 import logger from '@/lib/logger';
 
-const VIEWS = ['top', 'isometric', 'perspective'];
-
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -29,9 +27,9 @@ export async function POST(request: NextRequest) {
     await createJob(uploadId, fileUrl);
     await updateJobStatus(uploadId, 'processing', 5, 'Starting predictions');
 
-    // Launch 1 prediction per style sequentially to avoid Replicate rate limits.
-    // proplabs/virtual-staging rejects concurrent requests from the same account.
-    const predictionMetas: Array<{ predictionId: string; style: string; viewTypes: string[] }> = [];
+    // Launch 1 prediction per style, sequentially — proplabs/virtual-staging
+    // rejects concurrent requests from the same Replicate account.
+    const predictionMetas: Array<{ predictionId: string; style: string }> = [];
 
     for (const style of styles as string[]) {
       try {
@@ -41,12 +39,10 @@ export async function POST(request: NextRequest) {
           style,
           webhookUrl,
         });
-        predictionMetas.push({ predictionId, style, viewTypes: VIEWS });
+        predictionMetas.push({ predictionId, style });
         logger.info({ predictionId, style }, 'Prediction launched');
-        // Small delay between requests to avoid rate limiting
-        if ((styles as string[]).indexOf(style) < (styles as string[]).length - 1) {
-          await new Promise((r) => setTimeout(r, 500));
-        }
+        // 600ms pause to avoid rate limiting between sequential requests
+        await new Promise((r) => setTimeout(r, 600));
       } catch (err: any) {
         logger.error({ err: String(err), style }, 'Failed to create prediction');
       }

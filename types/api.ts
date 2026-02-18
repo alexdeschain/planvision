@@ -49,8 +49,8 @@ export interface ResultsResponse {
 
 export interface Visualization {
   style: string;
-  viewType: 'top' | 'isometric' | 'perspective';
   imageUrl: string;
+  thumbnailUrl?: string;
 }
 
 export interface Room {

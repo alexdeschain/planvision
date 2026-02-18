@@ -106,7 +106,7 @@ export async function deleteJob(jobId: string): Promise<void> {
  */
 export async function initPredictions(
   jobId: string,
-  predictions: Array<{ predictionId: string; style: string; viewTypes: string[] }>
+  predictions: Array<{ predictionId: string; style: string }>
 ): Promise<void> {
   const job = await getJob(jobId);
   if (!job) throw new Error(`Job ${jobId} not found`);
@@ -143,15 +143,12 @@ export async function completePrediction(
     job.results = { segmentation: { maskUrl: '', contoursUrl: '', roomData: [] }, visualizations: [], model3D: null };
   }
 
-  if (pred) {
-    for (const viewType of pred.viewTypes) {
-      job.results.visualizations.push({
-        style: pred.style,
-        viewType,
-        imageUrl,
-        thumbnailUrl: imageUrl,
-      });
-    }
+  if (pred && imageUrl) {
+    job.results.visualizations.push({
+      style: pred.style,
+      imageUrl,
+      thumbnailUrl: imageUrl,
+    });
   }
 
   job.completedPredictions = (job.completedPredictions || 0) + 1;

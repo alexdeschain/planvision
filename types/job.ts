@@ -3,7 +3,6 @@ export type JobStatus = 'pending' | 'processing' | 'completed' | 'failed';
 export interface PredictionMeta {
   predictionId: string;
   style: string;
-  viewTypes: string[];
 }
 
 export interface Job {
@@ -37,7 +36,6 @@ export interface SegmentationResult {
 
 export interface VisualizationResult {
   style: string;
-  viewType: string;
   imageUrl: string;
   thumbnailUrl: string;
 }
