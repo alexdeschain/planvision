@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { completePrediction, updateJobStatus } from '@/lib/queue';
+import { completePrediction } from '@/lib/queue';
 import logger from '@/lib/logger';
 
 export async function POST(request: NextRequest) {
