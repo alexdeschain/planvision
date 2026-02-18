@@ -324,7 +324,10 @@ function VisualizationsGallery({
 }) {
   const [selectedImage, setSelectedImage] = useState<Visualization | null>(null);
 
-  if (visualizations.length === 0) {
+  // Filter out entries with empty imageUrls (failed predictions)
+  const validVisualizations = visualizations.filter((v) => v.imageUrl);
+
+  if (validVisualizations.length === 0) {
     return (
       <Card>
         <CardContent className="p-12 text-center">
@@ -333,15 +336,15 @@ function VisualizationsGallery({
             No Visualizations Available
           </h2>
           <p className="text-slate-500">
-            No visualizations were generated for this project.
+            Visualizations are still being generated or failed to produce results.
           </p>
         </CardContent>
       </Card>
     );
   }
 
-  // Group by style
-  const groupedByStyle = visualizations.reduce((acc, viz) => {
+  // Group by style (only valid images)
+  const groupedByStyle = validVisualizations.reduce((acc, viz) => {
     if (!acc[viz.style]) {
       acc[viz.style] = [];
     }
