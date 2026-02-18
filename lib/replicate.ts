@@ -2,7 +2,7 @@ import Replicate from 'replicate';
 import logger from './logger';
 
 const replicate = new Replicate({
-  auth: process.env.REPLICATE_API_TOKEN!,
+  auth: process.env.REPLICATE_API_TOKEN?.trim() ?? '',
 });
 
 /**
@@ -136,7 +136,7 @@ export async function createVirtualStagingPrediction(params: {
   const prediction = await replicate.predictions.create({
     version: '635d607efc6e3a6016ef6d655327cd35f3d792e84b8f110688b04498c6e94cfb',
     input: {
-      replicate_api_key: process.env.REPLICATE_API_TOKEN,
+      replicate_api_key: process.env.REPLICATE_API_TOKEN?.trim(),
       image: imageUrl,
       room: 'Living Room',
       furniture_items,
